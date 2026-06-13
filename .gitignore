@@ -1,0 +1,20 @@
+# Node.js dependencies
+backend/node_modules/
+
+# Environment variables
+backend/.env
+
+# Local runtime data and uploads
+backend/data/
+backend/uploads/
+
+# Logs
+backend/server-err.log
+backend/server-out.log
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# VS Code workspace settings
+.vscode/

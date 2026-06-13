@@ -7,9 +7,12 @@
     <link rel="stylesheet" href="styles1.css">
 </head>
 <body>
-    <header>
+    <header class="form-header">
         <button onclick="window.location.href='product-list.html'">Back to Listings</button>
-        <h1>Create New Car</h1>
+        <div>
+            <p class="eyebrow">Listing editor</p>
+            <h1 id="page-title">Create New Car</h1>
+        </div>
     </header>
 
     <div class="form-container">
@@ -27,32 +30,94 @@
                 <label for="car-images">Car Images (URLs)</label>
                 <input type="text" id="car-images" placeholder="Enter image URLs separated by commas" required><br>
 
-                <button type="submit">Create Car Listing</button>
+                <button type="submit" id="submit-button">Create Car Listing</button>
+                <p id="form-message" class="status-message"></p>
             </form>
         </div>
     </div>
 
     <script>
-        document.getElementById('create-product-form').addEventListener('submit', function (event) {
+        const API_BASE = window.location.origin;
+        const token = localStorage.getItem('authToken');
+        const params = new URLSearchParams(window.location.search);
+        const carId = params.get('id');
+        const formMessage = document.getElementById('form-message');
+
+        function setMessage(text, type = 'error') {
+            formMessage.textContent = text;
+            formMessage.className = `status-message ${type}`;
+        }
+
+        if (!token) {
+            window.location.href = 'index.html';
+        }
+
+        async function apiRequest(path, options = {}) {
+            const response = await fetch(`${API_BASE}${path}`, {
+                ...options,
+                headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${token}`,
+                    ...(options.headers || {})
+                }
+            });
+            const data = await response.json().catch(() => ({}));
+            if (!response.ok) throw new Error(data.error || data.message || 'Request failed');
+            return data;
+        }
+
+        async function loadCarForEdit() {
+            if (!carId) return;
+
+            document.getElementById('page-title').textContent = 'Edit Car';
+            document.getElementById('submit-button').textContent = 'Update Car Listing';
+
+            try {
+                const car = await apiRequest(`/api/cars/${carId}`);
+                document.getElementById('car-title').value = car.title || '';
+                document.getElementById('car-description').value = car.description || '';
+                document.getElementById('car-tags').value = (car.tags || []).join(', ');
+                document.getElementById('car-images').value = (car.images || []).join(', ');
+            } catch (error) {
+                alert(error.message);
+                window.location.href = 'product-list.html';
+            }
+        }
+
+        document.getElementById('create-product-form').addEventListener('submit', async function (event) {
             event.preventDefault();
+            const submitButton = document.getElementById('submit-button');
+            submitButton.disabled = true;
+            submitButton.textContent = carId ? 'Updating...' : 'Creating...';
 
             const title = document.getElementById('car-title').value;
             const description = document.getElementById('car-description').value;
             const tags = document.getElementById('car-tags').value.split(',').map(tag => tag.trim());
             const images = document.getElementById('car-images').value.split(',').map(url => url.trim());
 
-            const newCar = {
-                id: Date.now(),  // Generate a unique ID using timestamp
+            const carPayload = {
                 title,
                 description,
                 tags,
                 images
             };
 
-            console.log('New car created:', newCar);
-            alert('Car listing created successfully!');
-            window.location.href = 'product-list.html'; // Redirect to product list page
+            try {
+                await apiRequest(carId ? `/api/cars/${carId}` : '/api/cars', {
+                    method: carId ? 'PUT' : 'POST',
+                    body: JSON.stringify(carPayload)
+                });
+                setMessage(carId ? 'Car updated successfully!' : 'Car listing created successfully!', 'success');
+                window.location.href = 'product-list.html';
+            } catch (error) {
+                setMessage(error.message);
+            } finally {
+                submitButton.disabled = false;
+                submitButton.textContent = carId ? 'Update Car Listing' : 'Create Car Listing';
+            }
         });
+
+        loadCarForEdit();
     </script>
 </body>
 </html>
